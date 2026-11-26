@@ -484,6 +484,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 }
 @media (max-width:420px){
   .team-grid{grid-template-columns:1fr}
+  .hero-content,.mission-grid,.sim-wrap,.explore-wrap,.research-body,.pressure-lab,.vault,.card-maker{grid-template-columns:minmax(0,1fr)}
+  .btn{white-space:normal;text-align:center}
+  .section,.hero{padding-left:.8rem;padding-right:.8rem}
+  .cd-unit{padding:.5rem .1rem .4rem}
 }
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
