@@ -1,0 +1,12 @@
+# Constructed test data. The first data line is the brief's legacy example.
+25.00,1014.55,-9.82,0.00,0.00,0.00,0.00,0.00,0.00,0.000000,0.000000,57.70,4.98,9
+ED2,6fa1d49a52c813b6,3,30000,t=25.00,rh=57.70,p=1014.55,alt=-10.82,pm1=6,pm25=8,pm4=9,pm10=10,n05=36,n1=42,n25=49,n4=51,n10=52,ps=0.510,rssi=-72,snr=8.25
+ED2,6fa1d49a52c813b6,4,40000,phase=1,fix=2,lat=26.219814,lon=50.542250,sats=9,galt=128.40,speed=6.25,bv=7.64,rssi=-73,snr=8.00
+ED2,6fa1d49a52c813b6,5,40000,s1a=0,s1on=0,s2a=0,s2on=0,cam=1,sd=2,evt=Ascent%20recorded,rssi=-73,snr=7.75
+ED2,6fa1d49a52c813b6,7,60000,fix=0,lat=na,lon=na,galt=na,speed=na,pm25=na,rssi=-76,snr=7.25
+ED2,6fa1d49a52c813b6,8,70000,t=broken
+ED2,6fa1d49a52c813b6,9,80000,pm1=9,pm1=11
+ED2,6fa1d49a52c813b6,10,90000,evt=Bad%ZZencode
+ED2,6fa1d49a52c813b6,11
+ED3,6fa1d49a52c813b6,12,100000,t=23.20
+25.00,1014.55,-9.82
