@@ -389,97 +389,232 @@
 
   const cameraDefault = { azimuth: -0.64, elevation: 0.31 };
   const cameraLimit = 1.43;
-  const cylSegments = 20;
-  const cylinderRing = (radius, height) => Array.from({ length: cylSegments }, (_, index) => {
-    const angle = index * 2 * Math.PI / cylSegments;
-    return { x: radius * Math.cos(angle), y: radius * Math.sin(angle), z: height };
-  });
-  const bodyRings = [
-    { ring: cylinderRing(0.66, -0.96), color: '#4b8e9c' },
-    { ring: cylinderRing(0.74, -0.87), color: '#204654' },
-    { ring: cylinderRing(0.74, -0.72), color: '#254252' },
-    { ring: cylinderRing(0.70, 0.28), color: '#2d6474' },
-    { ring: cylinderRing(0.72, 0.42), color: '#254252' },
-    { ring: cylinderRing(0.69, 0.72), color: '#487f8d' },
-    { ring: cylinderRing(0.74, 0.81), color: '#2f5869' },
-    { ring: cylinderRing(0.74, 0.89), color: '#305463' },
-  ];
-  const topPlate = bodyRings.at(-1).ring;
-  const bottomPlate = [...bodyRings[0].ring].reverse();
+  const modelUrl = './assets/edith-cansat-v7.mesh.json';
+  const cameraDistance = 5.5;
 
-  function drawOrientation(ctx, width, height, camera, orientation) {
-    const actual = isNumber(orientation?.roll) && isNumber(orientation?.pitch);
-    const roll = actual ? orientation.roll * radians : 0;
-    const pitch = actual ? orientation.pitch * radians : 0;
-    const [cosRoll, sinRoll] = [Math.cos(roll), Math.sin(roll)];
-    const [cosPitch, sinPitch] = [Math.cos(pitch), Math.sin(pitch)];
+  function decodeCadMesh({ version, vertices, triangles, colors: palette, materials }) {
+    const vertexCount = vertices?.length / 3;
+    const triangleCount = triangles?.length / 3;
+    const indexed = (value, count) => Number.isInteger(value) && value >= 0 && value < count;
+    if (version !== 1 || !Array.isArray(vertices) || !Array.isArray(triangles) ||
+        !Array.isArray(palette) || !Array.isArray(materials) ||
+        !indexed(vertexCount, 70001) || vertexCount < 3 || !indexed(triangleCount, 100001) ||
+        triangleCount < 1 || palette.length < 1 || palette.length > 512 || materials.length !== triangleCount ||
+        !vertices.every((value) => isNumber(value) && Math.abs(value) <= 1e6) ||
+        !triangles.every((value) => indexed(value, vertexCount)) ||
+        !palette.every((value) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) ||
+        !materials.every((value) => indexed(value, palette.length))) throw new Error('Invalid CAD mesh');
+
+    // The mesh origin is the chassis center. Keep it as the model's rotation pivot.
+    let radius = 0;
+    for (let index = 0; index < vertices.length; index += 3) {
+      radius = Math.max(radius, Math.hypot(vertices[index], vertices[index + 1], vertices[index + 2]));
+    }
+    if (radius === 0) throw new Error('Empty CAD geometry');
+    const positions = Float32Array.from(vertices, (value) => value / radius);
+
+    const indices = Uint32Array.from(triangles, (index) => index * 3);
+    const normals = new Float32Array(triangles.length);
+    let hasSurface = false;
+    for (let index = 0; index < indices.length; index += 3) {
+      const [first, second, third] = [indices[index], indices[index + 1], indices[index + 2]];
+      const ax = positions[second] - positions[first];
+      const ay = positions[second + 1] - positions[first + 1];
+      const az = positions[second + 2] - positions[first + 2];
+      const bx = positions[third] - positions[first];
+      const by = positions[third + 1] - positions[first + 1];
+      const bz = positions[third + 2] - positions[first + 2];
+      const nx = ay * bz - az * by;
+      const ny = az * bx - ax * bz;
+      const nz = ax * by - ay * bx;
+      const length = Math.hypot(nx, ny, nz);
+      if (length === 0) continue;
+      hasSurface = true;
+      normals[index] = nx / length;
+      normals[index + 1] = ny / length;
+      normals[index + 2] = nz / length;
+    }
+    if (!hasSurface) throw new Error('Empty CAD geometry');
+
+    const rgb = palette.map((hex) => {
+      const packed = Number.parseInt(hex.slice(1), 16);
+      return [packed >> 16, (packed >> 8) & 255, packed & 255];
+    });
+    return { positions, indices, normals, rgb, materials, projected: new Float32Array(vertices.length) };
+  }
+
+  async function loadCadMesh(document, signal) {
+    const response = await fetch(new URL(modelUrl, document.baseURI), { signal });
+    if (!response.ok) throw new Error(`CAD mesh request failed (${response.status})`);
+    const source = await response.text();
+    if (source.length > 7_000_000) throw new Error('CAD mesh is too large');
+    return decodeCadMesh(JSON.parse(source));
+  }
+
+  function cameraTransform(camera) {
     const [cosAzimuth, sinAzimuth] = [Math.cos(camera.azimuth), Math.sin(camera.azimuth)];
     const [cosElevation, sinElevation] = [Math.cos(camera.elevation), Math.sin(camera.elevation)];
-    const scale = Math.min(width, height) * 0.29;
-    const centerX = width / 2;
-    const centerY = height / 2 - 6;
+    return (x, y, z) => {
+      const horizontal = x * cosAzimuth - y * sinAzimuth;
+      const radial = x * sinAzimuth + y * cosAzimuth;
+      return [horizontal, radial * sinElevation - z * cosElevation, radial * cosElevation + z * sinElevation];
+    };
+  }
 
-    function project(point, rotateBody = true) {
-      const rolledY = rotateBody ? point.y * cosRoll - point.z * sinRoll : point.y;
-      const rolledZ = rotateBody ? point.y * sinRoll + point.z * cosRoll : point.z;
-      const worldX = rotateBody ? point.x * cosPitch + rolledZ * sinPitch : point.x;
-      const worldZ = rotateBody ? -point.x * sinPitch + rolledZ * cosPitch : point.z;
-      const cameraX = worldX * cosAzimuth - rolledY * sinAzimuth;
-      const cameraY = worldX * sinAzimuth + rolledY * cosAzimuth;
-      const depth = cameraY * cosElevation + worldZ * sinElevation;
-      const perspectiveScale = scale * 12 / (12 - depth);
-      return {
-        x: centerX + cameraX * perspectiveScale,
-        y: centerY - (worldZ * cosElevation - cameraY * sinElevation) * perspectiveScale,
-        depth,
-      };
+  function bodyTransform(toCamera, roll, pitch) {
+    const [cosRoll, sinRoll] = [Math.cos(roll * radians), Math.sin(roll * radians)];
+    const [cosPitch, sinPitch] = [Math.cos(pitch * radians), Math.sin(pitch * radians)];
+    return [toCamera(cosPitch, 0, -sinPitch),
+      toCamera(sinRoll * sinPitch, cosRoll, sinRoll * cosPitch),
+      toCamera(cosRoll * sinPitch, -sinRoll, cosRoll * cosPitch)];
+  }
+
+  // Depth interpolation uses reciprocal perspective distance so intersecting CAD parts occlude correctly.
+  function rasterizeTriangle(pixels, depths, size, projected, a, b, c, color, illumination) {
+    const x = projected[a];
+    const y = projected[a + 1];
+    const q = projected[a + 2];
+    const dx1 = projected[b] - x;
+    const dy1 = projected[b + 1] - y;
+    const dx2 = projected[c] - x;
+    const dy2 = projected[c + 1] - y;
+    const area = dx1 * dy2 - dy1 * dx2;
+    if (Math.abs(area) < 0.01) return;
+
+    const xMin = Math.max(0, Math.floor(Math.min(x, projected[b], projected[c])));
+    const xMax = Math.min(size - 1, Math.ceil(Math.max(x, projected[b], projected[c])));
+    const yMin = Math.max(0, Math.floor(Math.min(y, projected[b + 1], projected[c + 1])));
+    const yMax = Math.min(size - 1, Math.ceil(Math.max(y, projected[b + 1], projected[c + 1])));
+    const dq1 = projected[b + 2] - q;
+    const dq2 = projected[c + 2] - q;
+    const stepB = dy2 / area;
+    const stepC = -dy1 / area;
+    const light = 0.51 + 0.52 * Math.max(0, area > 0 ? illumination : -illumination);
+    const red = Math.round(color[0] * light);
+    const green = Math.round(color[1] * light);
+    const blue = Math.round(color[2] * light);
+
+    for (let row = yMin; row <= yMax; row += 1) {
+      const ry = row + 0.5 - y;
+      const rx = xMin + 0.5 - x;
+      let weightB = (rx * dy2 - ry * dx2) / area;
+      let weightC = (ry * dx1 - rx * dy1) / area;
+      let pixel = row * size + xMin;
+      for (let col = xMin; col <= xMax; col += 1) {
+        if (weightB >= -1e-5 && weightC >= -1e-5 && weightB + weightC <= 1 + 1e-5) {
+          const depth = q + weightB * dq1 + weightC * dq2;
+          if (depth > depths[pixel]) {
+            depths[pixel] = depth;
+            const offset = pixel * 4;
+            pixels[offset] = red;
+            pixels[offset + 1] = green;
+            pixels[offset + 2] = blue;
+            pixels[offset + 3] = 255;
+          }
+        }
+        pixel += 1;
+        weightB += stepB;
+        weightC += stepC;
+      }
     }
+  }
+
+  function drawCadMesh(mesh, image, depths, basis) {
+    const { positions, indices, normals, materials, rgb, projected } = mesh;
+    const [xAxis, yAxis, zAxis] = basis;
+    const size = image.width;
+    const half = size / 2;
+    const scale = size * 0.46 * cameraDistance;
+    for (let index = 0; index < positions.length; index += 3) {
+      const x = positions[index];
+      const y = positions[index + 1];
+      const z = positions[index + 2];
+      const depth = 1 / (cameraDistance - (x * xAxis[2] + y * yAxis[2] + z * zAxis[2]));
+      projected[index] = half + scale * depth * (x * xAxis[0] + y * yAxis[0] + z * zAxis[0]);
+      projected[index + 1] = half + scale * depth * (x * xAxis[1] + y * yAxis[1] + z * zAxis[1]);
+      projected[index + 2] = depth;
+    }
+
+    image.data.fill(0);
+    depths.fill(0);
+    const [lightX, lightY, lightZ] = basis.map(([x, y, z]) => -0.34 * x - 0.50 * y + 0.79 * z);
+    for (let index = 0; index < indices.length; index += 3) {
+      const [a, b, c] = [indices[index], indices[index + 1], indices[index + 2]];
+      const light = normals[index] * lightX + normals[index + 1] * lightY + normals[index + 2] * lightZ;
+      rasterizeTriangle(image.data, depths, size, projected, a, b, c, rgb[materials[index / 3]], light);
+    }
+  }
+
+  function createCadLayer(document) {
+    const buffer = document.createElement('canvas');
+    const context = buffer.getContext('2d');
+    let image;
+    let depths;
+    let cachedPose;
+    let cachedMesh;
+    return (ctx, mesh, basis, pose, size, x, y, opacity) => {
+      if (!context) return;
+      const resolution = Math.max(1, Math.round(size * clamp(window.devicePixelRatio || 1, 1, 1.5)));
+      if (image?.width !== resolution) {
+        buffer.width = resolution;
+        buffer.height = resolution;
+        image = context.createImageData(resolution, resolution);
+        depths = new Float32Array(resolution * resolution);
+        cachedPose = undefined;
+      }
+      if (cachedPose !== pose || cachedMesh !== mesh) {
+        drawCadMesh(mesh, image, depths, basis);
+        context.putImageData(image, 0, 0);
+        cachedPose = pose;
+        cachedMesh = mesh;
+      }
+      ctx.globalAlpha = opacity;
+      ctx.drawImage(buffer, x - size / 2, y - size / 2, size, size);
+      ctx.globalAlpha = 1;
+    };
+  }
+
+  function drawOrientation(ctx, width, height, camera, orientation, model, drawCadLayer) {
+    const actual = isNumber(orientation?.roll) && isNumber(orientation?.pitch);
+    const roll = actual ? orientation.roll : 0;
+    const pitch = actual ? orientation.pitch : 0;
+    const toCamera = cameraTransform(camera);
+    const size = Math.max(1, Math.min(width, height - 22));
+    const scale = size * 0.46;
+    const centerX = width / 2;
+    const centerY = height / 2 - 7;
+    const basis = bodyTransform(toCamera, roll, pitch);
+
+    const project = (x, y, z) => {
+      const [horizontal, vertical, depth] = toCamera(x, y, z);
+      const relative = scale * cameraDistance / (cameraDistance - depth);
+      return { x: centerX + horizontal * relative, y: centerY + vertical * relative };
+    };
 
     for (let grid = -4; grid <= 4; grid += 1) {
       const position = grid * 0.40;
-      for (const direction of ['x', 'y']) {
-        const otherDirection = direction === 'x' ? 'y' : 'x';
-        const near = project({ [direction]: position, [otherDirection]: -1.6, z: -1.26 }, false);
-        const far = project({ [direction]: position, [otherDirection]: 1.6, z: -1.26 }, false);
-        drawLine(ctx, near.x, near.y, far.x, far.y, grid ? colors.quietGrid : colors.grid);
-      }
+      const lines = [[project(position, -1.6, -1.1), project(position, 1.6, -1.1)],
+        [project(-1.6, position, -1.1), project(1.6, position, -1.1)]];
+      for (const [near, far] of lines) drawLine(ctx, near.x, near.y, far.x, far.y, grid ? colors.quietGrid : colors.grid);
     }
 
-    const faces = [];
-    const addFace = (vertices, fill, edge) => {
-      const projected = vertices.map((vertex) => project(vertex));
-      faces.push({ vertices: projected, fill, edge,
-        depth: projected.reduce((total, vertex) => total + vertex.depth, 0) / projected.length });
-    };
-
-    addFace(topPlate, '#315768', '#81c3ce');
-    addFace(bottomPlate, '#1b3444', '#65a8b6');
-    for (let ringIndex = 1; ringIndex < bodyRings.length; ringIndex += 1) {
-      const lower = bodyRings[ringIndex - 1];
-      const upper = bodyRings[ringIndex];
-      lower.ring.forEach((vertex, index) => {
-        const next = (index + 1) % cylSegments;
-        const seam = index % 5 === 0;
-        addFace([vertex, lower.ring[next], upper.ring[next], upper.ring[index]],
-          lower.color, seam ? '#437285' : lower.color);
-      });
+    if (model.mesh) {
+      const pose = [camera.azimuth, camera.elevation, roll, pitch].join(',');
+      drawCadLayer(ctx, model.mesh, basis, pose, size, centerX, centerY, actual ? 1 : 0.82);
+    } else {
+      message(ctx, model.status === 'error' ? 'CAD model unavailable' : 'Loading CAD model…', width, height);
     }
 
-    faces.sort((first, second) => first.depth - second.depth);
-    ctx.globalAlpha = actual ? 1 : 0.62;
-    for (const face of faces) polygon(ctx, face.vertices, face.fill, face.edge);
-
-    const antennaPoints = [project({ x: -0.25, y: 0.15, z: 0.89 }),
-      project({ x: -0.31, y: 0.17, z: 1.36 })];
-    const [base, tip] = antennaPoints;
-    if (tip.depth > base.depth || Math.abs(tip.x - centerX) > scale * 0.65 ||
-        Math.abs(tip.y - centerY) > scale * 0.8) {
-      ctx.lineWidth = 2;
-      drawLine(ctx, base.x, base.y, tip.x, tip.y, '#94ccd5');
-      drawDot(ctx, tip.x, tip.y, 2, colors.cyan);
-      ctx.lineWidth = 1;
-    }
-    ctx.globalAlpha = 1;
+    ctx.font = font();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const axes = [['X', colors.cyan], ['Y', colors.amber], ['Z', colors.violet]];
+    basis.forEach(([x, y], index) => {
+      const [axis, color] = axes[index];
+      drawLine(ctx, 33, 35, 33 + x * 15, 35 + y * 15, color);
+      ctx.fillStyle = color;
+      ctx.fillText(axis, 33 + x * 22, 35 + y * 22);
+    });
 
     ctx.font = font(11);
     ctx.textAlign = 'center';
@@ -497,6 +632,7 @@
     const pending = new Set();
     const map = { autoFit: true, origin: null, points: [], launch: null, landing: null, x: 0, y: 0, zoom: 1 };
     const camera = { ...cameraDefault };
+    const model = { status: 'loading', mesh: null };
     let frame;
     let samples = [];
     let orientation = null;
@@ -623,10 +759,27 @@
       on(root.querySelector('#map-fit'), 'click', fit);
     }
 
+    const drawCadLayer = createCadLayer(root.ownerDocument ?? root);
     const orientationSurface = addSurface('orientation-view', (ctx, width, height) =>
-      drawOrientation(ctx, width, height, camera, orientation));
+      drawOrientation(ctx, width, height, camera, orientation, model, drawCadLayer));
     if (orientationSurface) {
       const { canvas } = orientationSurface;
+      const status = root.querySelector('#orientation-asset-status');
+      const reportModel = (state, message) => {
+        model.status = state;
+        if (status) {
+          status.textContent = message;
+          status.dataset.state = state === 'error' ? 'unavailable' : state;
+        }
+        schedule(orientationSurface);
+      };
+      loadCadMesh(canvas.ownerDocument, signal).then((mesh) => {
+        if (signal.aborted) return;
+        model.mesh = mesh;
+        reportModel('loaded', 'EDITH CanSat V7.1 · CAD model loaded');
+      }).catch(() => {
+        if (!signal.aborted) reportModel('error', 'EDITH CanSat V7.1 CAD model unavailable');
+      });
       const orbit = (dx, dy) => {
         camera.azimuth = (camera.azimuth + dx * 0.012) % (2 * Math.PI);
         camera.elevation = clamp(camera.elevation - dy * 0.012, -cameraLimit, cameraLimit);

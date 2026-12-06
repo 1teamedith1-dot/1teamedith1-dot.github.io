@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#071327">
   <title>Team EDITH | CanSat Ground Station</title>
   <link rel="stylesheet" href="./dashboard-v2.css">
-  <script type="module" src="./dashboard-v2.js"></script>
+  <script type="module" src="./dashboard-v2.js?v=7.1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to telemetry</a>
@@ -227,13 +227,14 @@
             </dl>
             <canvas id="chart-gyroscope" class="chart" aria-label="Angular velocity history across three axes in degrees per second" role="img"></canvas>
           </div>
-          <div class="panel orientation-panel">
+          <div class="panel orientation-panel" id="cansat-orientation">
             <div class="panel-heading"><h3>CanSat orientation</h3><span class="device-label">MPU6050</span></div>
             <div class="visual-frame">
-              <canvas id="orientation-view" class="interactive-canvas" tabindex="0" aria-label="Interactive CanSat orientation model" aria-describedby="orientation-instructions"></canvas>
+              <canvas id="orientation-view" class="interactive-canvas" tabindex="0" aria-label="Interactive EDITH CanSat V7.1 orientation model" aria-describedby="orientation-instructions orientation-asset-status"></canvas>
               <div class="map-controls"><button type="button" id="orientation-reset">Reset view</button></div>
             </div>
             <p class="hint" id="orientation-instructions">Drag or use the arrow keys to orbit the model. Press Home to reset the view.</p>
+            <p class="hint" id="orientation-asset-status" role="status">Loading EDITH CanSat V7.1 CAD model…</p>
             <dl class="key-values values-grid orientation-values">
               <div><dt>Roll</dt><dd><span data-field="roll">—</span><span class="unit">°</span></dd></div>
               <div><dt>Pitch</dt><dd><span data-field="pitch">—</span><span class="unit">°</span></dd></div>

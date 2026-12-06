@@ -1,4 +1,4 @@
-import './dashboard-v2-visuals.js';
+import './dashboard-v2-visuals.js?v=7.1';
 import {
   createLineReader, demoPacket, demoProfiles, distanceBetween, exportRecording, importRecording, parsePacket,
 } from './dashboard-v2-telemetry.js';

@@ -175,7 +175,7 @@ main {
 
 main:focus { outline: none; }
 main:fullscreen { overflow: auto; }
-section[id] { scroll-margin-top: 91px; }
+section[id], #cansat-orientation { scroll-margin-top: 91px; }
 
 :is(.monitor-view, :fullscreen) .sidebar { display: none; }
 :is(.monitor-view, :fullscreen) .dashboard-shell { display: block; }
@@ -713,7 +713,7 @@ h1 {
   .sidebar h2, .sidebar .nav-icon { display: none; }
   .sidebar a { flex: 0 0 auto; min-height: 34px; padding: 5px 8px; font-size: 0.78rem; }
   main { padding-top: 26px; }
-  section[id] { scroll-margin-top: 115px; }
+  section[id], #cansat-orientation { scroll-margin-top: 115px; }
 }
 
 @media (max-width: 600px) {
