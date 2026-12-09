@@ -17,7 +17,6 @@ const CONFIG = {
   // If left empty, the current page address is used.
   siteUrl: 'https://1teamedith1-dot.github.io/'
 };
-// Missions are locked: the mission details are not in these public files.
 function siteUrl() {
   if (CONFIG.siteUrl) return CONFIG.siteUrl;
   return location.origin + location.pathname.replace(/index\.html$/, '');
@@ -226,7 +225,8 @@ function initHero() {
   // ticker
   const items = [
     ['MISSION', 'CanSat Bahrain 2026'], ['RELEASE', '≈150 m · downward only'], ['PARACHUTE', 'slows the fall'],
-    ['MISSIONS', 'classified · reveal soon 🔒'],
+    ['PRIMARY', 'particles across three 50 m altitude bands'],
+    ['SECONDARY', 'motion, LoRa link quality and AI positioning'],
     ['TEAM', 'Bahrain Polytechnic'], ['FIRST', 'CanSat competition in the GCC'], ['STATUS', 'preparing for Mission Day']
   ];
   const html = items.map(([k, v]) => `<span><b>${k}</b> · ${v}</span>`).join('');
@@ -820,7 +820,7 @@ function initQuiz() {
 const JOURNEY = [
   { title: 'Team EDITH is formed', status: 'done', text: 'Five engineering students from Bahrain Polytechnic join CanSat Bahrain 2026 — the first CanSat competition in the GCC.' },
   { title: 'Mission Concept Review (MCR) — 1 November 2026', status: 'done', text: 'We presented our team, our logo and our first mission ideas, and explained what we want to measure and why.' },
-  { title: 'Preliminary Design Review (PDR)', status: 'done', text: 'We showed that our design is possible: requirements, budgets, CAD design, software plan, radio link and test plan. Our final missions were set — they stay classified until the reveal. 🔒' },
+  { title: 'Preliminary Design Review (PDR)', status: 'done', text: 'We presented our requirements, budgets, CAD design, software plan, radio link and test plan. The <a href="#mission">primary and secondary mission briefs</a> are now public.' },
   { title: 'Building & testing', status: 'now', text: 'Building the CanSat and testing it: electronics bench runs, parachute and strength tests, and full mission rehearsals.' },
   { title: 'Final design & flight readiness', status: 'next', text: 'Final checks to make sure the CanSat is safe and ready to fly.' },
   { title: 'Mission Day — 12 December 2026', status: 'next', goal: true, text: 'Release from about 150 m, parachute descent, live telemetry and recovery.' },
@@ -840,13 +840,15 @@ function initTracker() {
 /* =========================================================
    ASK EDITH — offline educational assistant
    ========================================================= */
+const PRIMARY_MISSION_ANSWER = '<a href="#primary-mission"><b>Primary mission</b></a> · We use a Sensirion SPS30 to compare PM1.0, PM2.5 and PM10 across three 50 m altitude bands during descent, with a simultaneous ground reference.';
+const SECONDARY_MISSION_ANSWER = '<a href="#secondary-mission"><b>Secondary mission</b></a> · We compare RSSI, SNR and packet delivery against CanSat motion to see whether the gimbal improves the LoRa link. To test AI positioning when GPS is denied, we match downward camera frames to a satellite-image database of the launch site and score the estimates against GPS.';
+const MISSION_OVERVIEW_ANSWER = `${PRIMARY_MISSION_ANSWER}<br><br>${SECONDARY_MISSION_ANSWER}`;
 const KB = [
   { k: ['hello', 'hi', 'hey', 'salam', 'marhaba', 'good morning', 'good evening'], a: 'Hello, Engineer! 👋 I am EDITH\'s learning assistant. Ask me about CanSats, parachutes, sensors or our team.' },
   { k: ['what is a cansat', 'what is cansat', 'cansat mean', 'define cansat', 'cansat?'], a: 'A CanSat is a mini satellite that fits inside the size of a drink can. It has a power supply, sensors, a small computer and a radio. It is released from a height, falls under a parachute and collects data on the way down.' },
   { k: ['edith mean', 'edith stand', 'name edith', 'why edith', 'stands for'], a: 'EDITH stands for <b>E</b>nvironmental · <b>D</b>ata · <b>I</b>maging · <b>T</b>elemetry <b>H</b>ub — because our CanSat studies the environment, collects data, takes images and sends telemetry.' },
   { k: ['team', 'members', 'who are you', 'who built', 'students', 'engineers'], a: 'Team EDITH is five engineering students from Bahrain Polytechnic: Fatima Ahmed (Project Manager), Ali Aljazeeri (Mechanical Lead), Malak Almusawi (Electrical Lead), Mohammed Almahdi (Software &amp; Data Lead) and Mariam Mahmood (Science &amp; Outreach Lead). See the "Meet the Team" section!' },
   { k: ['polytechnic', 'university', 'college', 'school'], a: 'We study engineering at Bahrain Polytechnic in the Kingdom of Bahrain.' },
-  { secret: true, k: ['primary mission', 'main mission', 'experiment', 'what do you measure', 'what will it measure', 'mission', 'missions', 'secondary mission', 'second mission', 'other mission'], a: '' },
   { k: ['pm2.5', 'pm 2.5', 'pm10', 'pm1', 'particulate', 'particle', 'dust'], a: 'Particulate matter (PM) is tiny bits of dust, smoke and pollution in the air. PM10 = 10 micrometres or smaller, PM2.5 = 2.5 µm or smaller, PM1.0 = 1 µm or smaller. A human hair is about 70 µm wide, so these are very small!' },
   { k: ['health', 'lungs', 'dangerous', 'harmful', 'breathe'], a: 'The smaller the particle, the deeper it can travel into our body. PM2.5 can reach deep into the lungs, and the tiniest particles can even reach the blood. That is why measuring them is important.' },
   { k: ['rocket', 'launch', 'fly up', 'ascend', 'go up', 'space'], a: 'Good question! EDITH is <b>not</b> launched upward and does not go to space. It is <b>released from about 150 metres</b> and comes <b>down</b> under a parachute.' },
@@ -876,13 +878,21 @@ const KB = [
   { k: ['secret', 'confidential', 'code', 'classified', 'password', 'circuit', 'schematic', 'source code', 'exact'], a: 'Some technical details stay within the team until after the competition. 🔒 Keep an eye on the Classified Files section for future announcements!' },
   { k: ['thank', 'thanks', 'shukran'], a: 'You are welcome, Engineer! 🚀 Anything else you want to know?' }
 ];
-const SUGGEST = ['What is a CanSat?', 'Why a parachute?', 'What is PM2.5?', 'How high is the release?', 'What does EDITH stand for?', 'How can I support you?'];
+const SUGGEST = ['What is the primary mission?', 'What is the secondary mission?', 'What is a CanSat?', 'Why a parachute?', 'What is PM2.5?', 'How high is the release?', 'What does EDITH stand for?', 'How can I support you?'];
 function initAsk() {
   const log = $('#chatLog'), form = $('#chatForm'), inp = $('#chatInput');
   function add(html, who) { const d = document.createElement('div'); d.className = 'msg ' + who; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
   function esc(s) { return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function answer(q) {
-    const t = ' ' + q.toLowerCase().replace(/[^a-z0-9.? ]/g, ' ') + ' ';
+    const t = ' ' + q.toLowerCase().replace(/[^a-z0-9.? ]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+    const asksPrimary = /\b(?:(?:primary|main|first|air quality|particulate matter) (?:missions?|experiments?)|altitude bands?|ground reference|sensirion|sps ?30)\b/.test(t);
+    const asksSecondary = /\b(?:(?:secondary|second|other) (?:missions?|experiments?)|gimbal|rssi|snr|packet delivery|ai positioning|gps (?:denied|is denied|is unavailable)|without gps|satellite image database)\b/.test(t);
+    if ((asksPrimary && asksSecondary) || /\b(?:both missions?|primary and secondary)\b/.test(t)) return MISSION_OVERVIEW_ANSWER;
+    if (asksPrimary) return PRIMARY_MISSION_ANSWER;
+    if (asksSecondary) return SECONDARY_MISSION_ANSWER;
+    const asksOverview = /\b(?:what (?:is|are|s)|tell me about|learn about) (?:(?:the|our|your|(?:team )?edith(?: s)?) )?(?:missions?|experiments?)\b/.test(t)
+      || /\bwhat (?:do you|will (?:it|you|the cansat)|does (?:edith|the cansat)) measure\b/.test(t);
+    if (asksOverview && !/\bmission day\b/.test(t)) return MISSION_OVERVIEW_ANSWER;
     let best = null, bs = 0;
     for (const e of KB) {
       let s = 0;
@@ -892,8 +902,9 @@ function initAsk() {
       }
       if (s > bs) { bs = s; best = e; }
     }
-    if (best && best.secret) return 'Our missions are classified for now 🔒 The team will reveal them soon — follow us on <a href="' + CONFIG.instagram + '" target="_blank" rel="noopener">Instagram</a> and <a href="' + CONFIG.tiktok + '" target="_blank" rel="noopener">TikTok</a> so you don\'t miss it! Meanwhile, ask me how a CanSat or a parachute works.';
-    return best ? best.a : 'Hmm, I am not sure about that one. I can explain CanSats, parachutes, particles in the air (PM), sensors, radio telemetry, GPS, our team and how to support us. Try one of the suggestions below!';
+    if (best) return best.a;
+    if (/\b(?:missions?|experiments?)\b/.test(t)) return MISSION_OVERVIEW_ANSWER;
+    return 'Hmm, I am not sure about that one. I can explain our missions, CanSats, parachutes, particles in the air (PM), sensors, radio telemetry, GPS, our team and how to support us. Try one of the suggestions below!';
   }
   function ask(q) {
     if (!q.trim()) return;
@@ -904,20 +915,22 @@ function initAsk() {
   form.addEventListener('submit', e => { e.preventDefault(); ask(inp.value); });
   $('#chatSuggest').innerHTML = SUGGEST.map(s => `<button type="button">${s}</button>`).join('');
   $('#chatSuggest').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ask(b.textContent); });
-  add('Hello, Engineer! 👋 I am <b>EDITH</b>, your mission learning assistant. Ask me anything about CanSats, parachutes, sensors or our team.', 'bot');
+  add('Hello, Engineer! 👋 I am <b>EDITH</b>, your mission learning assistant. Ask me about our missions, CanSats, parachutes, sensors or our team.', 'bot');
 }
 
 /* =========================================================
    CLASSIFIED FILES
    ========================================================= */
 const FILES = [
-  ['FILE-000', 'EDITH missions — reveal soon'],
+  ['FILE-000', 'EDITH mission briefs', '#mission'],
   ['FILE-001', 'Mission Day briefing'], ['FILE-002', 'First data from the sky'], ['FILE-003', 'Flight results'],
   ['FILE-004', 'Team announcement'], ['FILE-005', 'Partners & supporters'], ['FILE-006', 'Post-mission report']
 ];
 function initClassified() {
-  $('#files').innerHTML = FILES.map(([id, t]) => `<div class="file" tabindex="0" role="button" aria-label="${t} — locked"><span class="stamp">CLASSIFIED</span><small>${id}</small><h4>${t}</h4><span class="redact m"></span><span class="redact"></span><span class="redact s"></span><small>Status: locked · coming soon</small></div>`).join('');
-  $$('.file').forEach(f => {
+  $('#files').innerHTML = FILES.map(([id, title, href]) => href
+    ? `<a class="file file-public" href="${href}"><span class="stamp">PUBLIC</span><small>${id}</small><h4>${title}</h4><small>Read the mission briefs →</small></a>`
+    : `<div class="file" tabindex="0" role="button" aria-label="${title} — locked"><span class="stamp">CLASSIFIED</span><small>${id}</small><h4>${title}</h4><span class="redact m"></span><span class="redact"></span><span class="redact s"></span><small>Status: locked · coming soon</small></div>`).join('');
+  $$('#files .file[role="button"]').forEach(f => {
     const fn = () => toast('🔒 This file is locked. It opens with a future team announcement.');
     f.addEventListener('click', fn); f.addEventListener('keydown', e => { if (e.key === 'Enter') fn(); });
   });
@@ -927,7 +940,7 @@ function initClassified() {
     const ring = $('#lockRing'), st = $('#vaultStatus');
     ring.classList.remove('denied'); void ring.offsetWidth; ring.classList.add('denied');
     st.classList.add('denied');
-    st.textContent = !code ? 'PLEASE ENTER A CODE' : code.toUpperCase() === 'EDITH' ? 'NICE TRY, ENGINEER 😉 · STILL LOCKED' : 'ACCESS DENIED · FILES LOCKED UNTIL ANNOUNCEMENT';
+    st.textContent = !code ? 'PLEASE ENTER A CODE' : code.toUpperCase() === 'EDITH' ? 'NICE TRY, ENGINEER 😉 · STILL LOCKED' : 'ACCESS DENIED · RESTRICTED FILES REMAIN LOCKED';
     setTimeout(() => { ring.classList.remove('denied'); st.classList.remove('denied'); st.textContent = 'ACCESS LEVEL: RESTRICTED'; }, 2600);
     $('#vaultCode').value = '';
   });

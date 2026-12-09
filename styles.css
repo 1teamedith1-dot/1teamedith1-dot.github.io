@@ -40,11 +40,6 @@ button{font-family:inherit;cursor:pointer}
 .small{font-size:.88rem;color:var(--muted)}
 .center{text-align:center}
 .hidden{display:none!important}
-.mcard.locked{background:repeating-linear-gradient(135deg,rgba(9,24,48,.85) 0 16px,rgba(12,30,58,.85) 16px 32px);text-align:left}
-.mcard.locked .lock-badge{display:inline-flex;align-items:center;gap:.4rem;font-family:var(--mono);font-size:.72rem;letter-spacing:.12em;padding:.3rem .7rem;border-radius:999px;background:rgba(255,107,107,.15);color:#ff9b9b;border:1px solid rgba(255,107,107,.5);margin-bottom:1rem}
-.mcard.locked .redact{display:block;height:12px;border-radius:4px;background:#020611;margin:.55rem 0}
-.mcard.locked .redact.s{width:55%}.mcard.locked .redact.m{width:80%}
-.mcard.locked .mcard-icon{font-size:2.6rem;display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:rgba(58,143,214,.15);border:1px dashed var(--sky)}
 strong,b{color:var(--ice)}
 kbd{font-family:var(--mono);background:#0e2546;border:1px solid var(--line-strong);border-radius:6px;padding:0 6px;font-size:.85em}
 
@@ -173,12 +168,13 @@ main{position:relative;z-index:1;overflow-x:clip}
 /* mission */
 .mission-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem}
 .mcard{padding:2rem;border-radius:var(--radius);border:1px solid var(--line);background:linear-gradient(160deg,rgba(18,46,86,.7),rgba(6,16,34,.7));position:relative;overflow:hidden}
-.mcard::after{content:"";position:absolute;width:260px;height:260px;right:-90px;top:-90px;border-radius:50%;background:radial-gradient(circle,rgba(58,143,214,.35),transparent 70%)}
-.mcard-tag{font-family:var(--mono);font-size:.72rem;text-transform:uppercase;letter-spacing:.14em;color:var(--sky);margin-bottom:1rem}
-.mcard-icon{width:58px;height:58px;color:var(--sky);margin-bottom:1rem}
-.mcard h3{font-size:1.45rem;margin-bottom:.8rem;line-height:1.2}
-.mcard p{margin-bottom:.8rem;color:var(--text)}
-.mcard .why{border-left:3px solid var(--blue);padding-left:.9rem;color:var(--muted)}
+.mcard::after{content:"";position:absolute;width:260px;height:260px;right:-90px;top:-90px;border-radius:50%;background:radial-gradient(circle,rgba(58,143,214,.25),transparent 70%);pointer-events:none}
+.mcard-heading{display:flex;align-items:center;gap:1rem;margin-bottom:.85rem}
+.mcard-icon{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;background:rgba(58,143,214,.16);border:1px solid var(--line-strong);font-size:1.7rem}
+.mcard h3{font-size:1.45rem;line-height:1.2}
+.mcard p+p,.mission-objectives li+li{margin-top:.65rem}
+.mission-objectives{padding-inline-start:1.3rem}
+.mission-objectives li::marker{color:var(--sky);font-weight:700}
 .phases{list-style:none;display:grid;grid-template-columns:repeat(6,1fr);gap:.8rem;counter-reset:ph;position:relative}
 .phase{padding:1.2rem 1rem;border:1px solid var(--line);border-radius:14px;background:rgba(9,24,48,.6);position:relative;transition:transform .3s,border-color .3s}
 .phase:hover{transform:translateY(-4px);border-color:var(--sky)}
@@ -395,6 +391,9 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .file{padding:1.2rem;border-radius:14px;border:1px solid var(--line);background:repeating-linear-gradient(135deg,rgba(9,24,48,.8) 0 14px,rgba(12,30,58,.8) 14px 28px);position:relative;overflow:hidden;cursor:pointer;transition:transform .25s,border-color .25s}
 .file:hover{transform:translateY(-3px);border-color:var(--sky)}
 .file .stamp{position:absolute;right:-30px;top:16px;transform:rotate(30deg);background:var(--warn);color:#fff;font-family:var(--mono);font-size:.62rem;padding:.2rem 2.4rem;letter-spacing:.12em}
+.file.file-public{display:block;text-decoration:none;background:linear-gradient(160deg,rgba(18,46,86,.7),rgba(6,16,34,.7));border-color:var(--line-strong)}
+.file.file-public .stamp{background:var(--sky);color:var(--navy)}
+.file.file-public:hover,.file.file-public:focus-visible{border-color:var(--sky)}
 .file h4{font-family:var(--mono);font-size:.9rem;margin:.4rem 0 .6rem;color:var(--ice)}
 .file .redact{display:block;height:10px;border-radius:3px;background:#020611;margin:.4rem 0}
 .file .redact.s{width:60%}.file .redact.m{width:80%}

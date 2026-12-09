@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="styles.css?v=missions" />
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -76,6 +76,7 @@
       <div class="hero-cta">
         <a href="#simulator" class="btn btn-primary">Try the Descent Simulator</a>
         <a href="#mission" class="btn btn-ghost">Learn Our Mission</a>
+        <a href="./dashboard-v2.html" class="btn btn-ghost">Open Telemetry Dashboard</a>
         <button class="btn btn-support big" data-open-support>Support Our Mission</button>
       </div>
       <p class="tagline-serif">Environmental · Data · Imaging · Telemetry Hub</p>
@@ -127,21 +128,23 @@
   </div>
 
   <div class="mission-grid">
-    <article class="mcard locked reveal">
-      <div class="lock-badge">🔒 CLASSIFIED · REVEAL SOON</div>
-      <div class="mcard-icon">🛰️</div>
-      <div class="mcard-tag">Primary mission</div>
-      <h3>Top secret — for now!</h3>
-      <span class="redact m"></span><span class="redact"></span><span class="redact s"></span>
-      <p class="why" style="margin-top:1rem">Our primary mission will be revealed soon. Follow us on <a href="https://www.instagram.com/edith2026_" target="_blank" rel="noopener">Instagram</a> and <a href="https://www.tiktok.com/@_edith2026" target="_blank" rel="noopener">TikTok</a> so you don't miss the announcement.</p>
+    <article class="mcard reveal" id="primary-mission" aria-labelledby="primary-mission-title">
+      <div class="mcard-heading">
+        <span class="mcard-icon" aria-hidden="true">🛰️</span>
+        <h3 id="primary-mission-title">Primary mission</h3>
+      </div>
+      <p>Compare PM1.0, PM2.5 and PM10 in three 50 m altitude bands during descent, with a simultaneous ground reference.</p>
+      <p><strong>Sensor:</strong> Sensirion SPS30.</p>
     </article>
-    <article class="mcard locked reveal">
-      <div class="lock-badge">🔒 CLASSIFIED · REVEAL SOON</div>
-      <div class="mcard-icon">📡</div>
-      <div class="mcard-tag">Secondary mission</div>
-      <h3>Still under wraps</h3>
-      <span class="redact"></span><span class="redact m"></span><span class="redact s"></span>
-      <p class="why" style="margin-top:1rem">Our secondary mission is also classified until the team announces it. Until then, explore how a CanSat works in the simulator and the 3D model below.</p>
+    <article class="mcard reveal" id="secondary-mission" aria-labelledby="secondary-mission-title">
+      <div class="mcard-heading">
+        <span class="mcard-icon" aria-hidden="true">📡</span>
+        <h3 id="secondary-mission-title">Secondary mission</h3>
+      </div>
+      <ol class="mission-objectives">
+        <li><strong>Motion and LoRa link</strong> · Does the gimbal improve communication quality? Compare RSSI, SNR and packet delivery against CanSat motion.</li>
+        <li><strong>AI positioning when GPS is denied</strong> · Match downward-facing camera frames to a satellite-image database of the launch site and score the estimated positions against GPS.</li>
+      </ol>
     </article>
   </div>
 
@@ -391,7 +394,7 @@
   <div class="section-head">
     <p class="eyebrow mono">10 · Classified Files</p>
     <h2>Classified Files</h2>
-    <p class="section-sub">These files are locked. They will be opened for future competition announcements. Check back soon!</p>
+    <p class="section-sub">The mission brief is public. Additional files will open with future competition announcements.</p>
   </div>
   <div class="vault">
     <div class="vault-lock panel" id="vaultLock">
@@ -401,7 +404,7 @@
         <input id="vaultCode" type="text" maxlength="12" placeholder="Enter access code" aria-label="Access code" />
         <button class="btn btn-primary" type="submit">Unlock</button>
       </form>
-      <p class="small">Hint: no code works yet. Files unlock when the team announces news.</p>
+      <p class="small">Access codes are reserved for future releases.</p>
     </div>
     <div class="files" id="files"></div>
   </div>
@@ -499,7 +502,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js"></script>
+<script src="app.js?v=missions"></script>
 <script type="module" src="cansat3d.js"></script>
 </body>
 </html>
