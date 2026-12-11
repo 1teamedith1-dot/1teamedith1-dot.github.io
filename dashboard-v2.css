@@ -288,6 +288,10 @@ h1 {
 .source-panel > .controls { margin-inline-start: auto; }
 .source-panel > p { flex-basis: 100%; }
 .serial-controls .hint { flex-basis: 100%; }
+.bridge-support { flex-basis: 100%; }
+.bridge-support .hint + .hint { margin-top: 4px; }
+.bridge-support a { color: var(--sky); text-decoration: underline; }
+#bridge-port { width: 6.2rem; }
 
 .status-chip {
   display: inline-flex;
@@ -561,7 +565,7 @@ h1 {
   gap: 7px;
 }
 
-.button, select, input[type="url"] {
+.button, select, input[type="url"], input[type="number"] {
   min-height: 36px;
   padding: 6px 10px;
   border: 1px solid #344c69;

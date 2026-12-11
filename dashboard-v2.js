@@ -38,6 +38,9 @@ const extremeNodes = [...document.querySelectorAll('[data-extreme]')];
 const sensorNodes = [...document.querySelectorAll('[data-sensor]')];
 const visuals = window.EdithVisuals.createDashboardVisuals();
 const secureSerial = window.isSecureContext && Boolean(navigator.serial?.requestPort);
+const relaySupported = typeof window.EventSource === 'function';
+const defaultRelayPort = 8787;
+const relayHelp = 'Start the Windows relay, then connect. If this site cannot reach it, open the local dashboard link.';
 
 function newMission() {
   return {
@@ -51,6 +54,7 @@ function newMission() {
 let mission = newMission();
 let mode = 'demo';
 let portState = null;
+let bridgeState = null;
 let serialStatus = 'Disconnected';
 let serialError = '';
 let rawLines = [];
@@ -94,8 +98,12 @@ function read(key, timestamp, showStale = false) {
 }
 
 function isStale(receivedAt, timestamp) {
-  return timestamp - receivedAt > staleAfter || (mode === 'live' && serialStatus !== 'Connected');
+  return timestamp - receivedAt > staleAfter || (mode === 'live' &&
+    (serialStatus !== 'Connected' || receiverUnavailable() || receivedAt < (activeTransport()?.openedAt ?? 0)));
 }
+
+const activeTransport = () => portState ?? bridgeState;
+const receiverUnavailable = () => ['opening', 'offline'].includes(bridgeState?.receiverState);
 
 function rawStatus(key, timestamp) {
   const entry = mission.readings[key];
@@ -197,13 +205,17 @@ function handleSerialLine(line) {
       status = `INVALID · ${error.message}`;
     }
   }
+  appendMonitorLine(line, status, timestamp);
+  render(timestamp);
+}
+
+function appendMonitorLine(line, status, timestamp) {
   rawLines.push(`${timeLabel(timestamp)}  ${status}  ${line}`);
   if (rawLines.length > 120) rawLines.shift();
   const monitor = byId('raw-serial');
   const follow = monitor.scrollHeight - monitor.scrollTop - monitor.clientHeight < 24;
   monitor.textContent = rawLines.join('\n');
   if (follow) monitor.scrollTop = monitor.scrollHeight;
-  render(timestamp);
 }
 
 function showReading(node, timestamp) {
@@ -234,13 +246,19 @@ function render(timestamp) {
   byId('mode-badge').dataset.state = mode === 'demo' ? 'simulated' : mode;
   byId('demo-controls').hidden = mode !== 'demo';
   byId('live-controls').hidden = mode !== 'live';
-  set('connection-status', mode === 'demo' ? 'Simulator active' : mode === 'replay' ? 'Local recording' : serialStatus);
+  const transport = activeTransport();
+  const relayConnected = bridgeState && serialStatus === 'Connected';
+  set('connection-status', mode === 'demo' ? 'Simulator active' : mode === 'replay' ? 'Local recording' :
+    relayConnected ? 'Connected via relay' : serialStatus);
   byId('connection-status').dataset.state = mode === 'demo' ? 'simulated' : mode === 'replay' ? 'replay'
     : serialStatus === 'Connected' ? 'live' : 'unavailable';
   set('mission-timer', elapsedLabel((mission.finished ?? timestamp) - (mission.started ?? timestamp)));
   set('mission-phase', (mission.phase !== null && read('phase', timestamp) !== null ? enums.phase[mission.phase] : null) ?? '—');
-  const packetStatus = mode === 'live' && serialStatus === 'Connected' && (age ?? timestamp - portState.openedAt) > staleAfter
-    ? 'Communication timeout' : stale ? 'Stale telemetry' : age === null ? 'Awaiting telemetry' : 'Telemetry current';
+  const timeout = mode === 'live' && serialStatus === 'Connected' && transport && !receiverUnavailable() &&
+    timestamp - Math.max(mission.last ?? 0, transport.openedAt) > staleAfter;
+  const packetStatus = relayConnected && receiverUnavailable() ?
+    (bridgeState.receiverState === 'opening' ? 'Receiver opening' : 'Receiver offline') :
+    timeout ? 'Communication timeout' : stale ? 'Stale telemetry' : age === null ? 'Awaiting telemetry' : 'Telemetry current';
   set('packet-status', packetStatus);
   byId('packet-status').dataset.state = stale || packetStatus === 'Communication timeout' ? 'stale' : age === null ? 'unavailable' : mode === 'demo' ? 'simulated' : mode;
   set('packet-count', mission.packets.toLocaleString('en'));
@@ -255,9 +273,19 @@ function render(timestamp) {
   }
   set('serial-error', serialError);
   byId('serial-error').hidden = !serialError;
-  byId('connect').disabled = mode !== 'live' || !secureSerial || portState !== null;
-  byId('disconnect').disabled = !portState?.port || portState.closing;
-  byId('baud').disabled = portState !== null;
+  const bridgeSelected = byId('live-source').value === 'bridge';
+  byId('usb-source-controls').hidden = bridgeSelected;
+  byId('bridge-source-controls').hidden = !bridgeSelected;
+  byId('serial-support').hidden = bridgeSelected;
+  byId('bridge-support').hidden = !bridgeSelected;
+  byId('live-source').disabled = Boolean(transport);
+  byId('connect').disabled = mode !== 'live' || bridgeSelected || !secureSerial || Boolean(transport);
+  byId('connect-bridge').disabled = mode !== 'live' || !bridgeSelected || !relaySupported || Boolean(transport);
+  byId('disconnect').disabled = mode !== 'live' || !transport || transport.closing;
+  byId('baud').disabled = Boolean(transport);
+  byId('bridge-port').disabled = Boolean(transport);
+  set('bridge-status', bridgeState?.message ?? (relaySupported ?
+    'Relay receiver status will appear here.' : 'This browser does not support the relay stream.'));
   byId('simulation-select').disabled = mode !== 'demo';
   byId('simulation-restart').disabled = mode !== 'demo';
   const replaySource = { demo: 'Recorded simulation.', live: 'Recorded live telemetry.', unknown: 'Source unverified.' }[replay?.source];
@@ -378,7 +406,7 @@ async function readSerial(session) {
 }
 
 async function connectSerial() {
-  if (!secureSerial || mode !== 'live' || portState) return;
+  if (!secureSerial || mode !== 'live' || byId('live-source').value !== 'usb' || activeTransport()) return;
   const baudRate = Number(byId('baud').value);
   if (!Number.isInteger(baudRate) || baudRate < 300 || baudRate > 2000000) {
     serialError = 'Choose a valid baud rate between 300 and 2,000,000.';
@@ -398,9 +426,7 @@ async function connectSerial() {
     opened = true;
     session.port = port;
     if (session.closing || mode !== 'live') return;
-    rawLines = [];
-    set('raw-serial', '');
-    resetMission();
+    resetLiveInput();
     session.openedAt = Date.now();
     serialStatus = 'Connected';
     logEvent(`USB serial connected at ${baudRate} baud.`, session.openedAt);
@@ -417,6 +443,104 @@ async function connectSerial() {
       render(clock());
     }
   }
+}
+
+function resetLiveInput() {
+  rawLines = [];
+  set('raw-serial', '');
+  resetMission();
+}
+
+function relayOrigin() {
+  const port = byId('bridge-port').valueAsNumber;
+  return Number.isInteger(port) && port >= 1 && port <= 65535 ? `http://127.0.0.1:${port}` : null;
+}
+
+function closeBridge(error = '') {
+  const session = bridgeState;
+  if (!session) return;
+  bridgeState = null;
+  session.source.close();
+  serialStatus = 'Disconnected';
+  serialError = error;
+  if (mode === 'live' && session.hasOpened) logEvent('Windows relay disconnected.', Date.now());
+  render(clock());
+}
+
+function closeLive() {
+  if (bridgeState) closeBridge();
+  else return closeSerial();
+}
+
+function connectBridge() {
+  if (!relaySupported || mode !== 'live' || byId('live-source').value !== 'bridge' || activeTransport()) return;
+  const origin = relayOrigin();
+  if (!origin) {
+    serialError = 'Enter the Windows relay port between 1 and 65535.';
+    render(clock());
+    return;
+  }
+  const source = new EventSource(`${origin}/events`);
+  const session = { source, openedAt: null, hasOpened: false, receiverState: null,
+    message: 'Waiting for a response from the Windows relay…' };
+  bridgeState = session;
+  serialError = '';
+  serialStatus = 'Connecting to relay…';
+  render(clock());
+
+  source.addEventListener('open', () => {
+    if (bridgeState !== session) return;
+    if (!session.hasOpened) resetLiveInput();
+    session.openedAt = Date.now();
+    session.receiverState = null;
+    session.message = 'Relay connected. Waiting for receiver status…';
+    serialStatus = 'Connected';
+    serialError = '';
+    logEvent(session.hasOpened ? 'Windows relay reconnected.' : 'Windows relay connected.', session.openedAt);
+    session.hasOpened = true;
+    render(clock());
+  });
+
+  source.addEventListener('status', event => {
+    if (bridgeState !== session || serialStatus !== 'Connected' || event.data.length > 4096) return;
+    let status;
+    try { status = JSON.parse(event.data); } catch { return; }
+    if (!['opening', 'ready', 'offline'].includes(status?.state) || typeof status.message !== 'string') return;
+    if (status.state === 'ready' && receiverUnavailable()) session.openedAt = Date.now();
+    session.receiverState = status.state;
+    session.message = status.message.slice(0, 512);
+    render(clock());
+  });
+
+  source.addEventListener('line', event => {
+    if (bridgeState !== session || mode !== 'live' || serialStatus !== 'Connected' || receiverUnavailable()) return;
+    let line;
+    try {
+      if (event.data.length <= 6200) line = JSON.parse(event.data);
+    } catch {
+      // The monitor below reports an invalid transport frame.
+    }
+    if (typeof line === 'string' && line.trim().length && line.length <= 1024 && !/[\r\n]/.test(line)) {
+      handleSerialLine(line.trim());
+    } else {
+      mission.invalid += 1;
+      const timestamp = Date.now();
+      appendMonitorLine('Malformed relay event discarded.', 'INVALID', timestamp);
+      render(timestamp);
+    }
+  });
+
+  source.addEventListener('error', () => {
+    if (bridgeState !== session) return;
+    if (!session.hasOpened || source.readyState === EventSource.CLOSED) {
+      closeBridge(`Could not reach the Windows relay. ${relayHelp}`);
+      return;
+    }
+    if (serialStatus !== 'Reconnecting to relay…') logEvent('Windows relay stream interrupted.', Date.now());
+    serialStatus = 'Reconnecting to relay…';
+    session.message = 'Relay connection interrupted. Retrying…';
+    render(clock());
+  });
 }
 
 function startDemo(preview = false) {
@@ -449,7 +573,7 @@ function tickDemo(timestamp) {
 function switchMode(next) {
   if (next === mode) return;
   if (recording) stopRecording();
-  if (mode === 'live') void closeSerial();
+  if (mode === 'live') void closeLive();
   if (replay) replay.playing = false;
   mode = next;
   resetMission();
@@ -602,7 +726,13 @@ function addImages(event) {
 listen('mode-demo', 'click', () => switchMode('demo'));
 listen('mode-live', 'click', () => switchMode('live'));
 listen('connect', 'click', connectSerial);
-listen('disconnect', 'click', closeSerial);
+listen('connect-bridge', 'click', connectBridge);
+listen('disconnect', 'click', closeLive);
+listen('live-source', 'change', () => { serialError = ''; render(clock()); });
+listen('bridge-port', 'input', () => {
+  const origin = relayOrigin() ?? `http://127.0.0.1:${defaultRelayPort}`;
+  byId('bridge-local-link').href = `${origin}/dashboard-v2.html`;
+});
 listen('simulation-select', 'change', () => { startDemo(); render(clock()); });
 listen('simulation-restart', 'click', () => { startDemo(); render(clock()); });
 listen('serial-clear', 'click', () => { rawLines = []; set('raw-serial', ''); });
@@ -660,7 +790,8 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('beforeunload', event => { if (recording) event.preventDefault(); });
 
-set('serial-support', secureSerial ? 'Web Serial available on this browser.' : 'USB serial is unavailable in this browser. Import a recording or use desktop Chrome or Edge over HTTPS.');
+if (location.origin === `http://127.0.0.1:${defaultRelayPort}`) byId('live-source').value = 'bridge';
+set('serial-support', secureSerial ? 'Web Serial available on this browser.' : 'USB serial is unavailable in this browser. Use the local relay, or import a recording.');
 clearCamera();
 startDemo(true);
 render(clock());

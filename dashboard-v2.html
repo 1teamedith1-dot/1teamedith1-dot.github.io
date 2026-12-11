@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071327">
   <title>Team EDITH | CanSat Ground Station</title>
-  <link rel="stylesheet" href="./dashboard-v2.css">
-  <script type="module" src="./dashboard-v2.js?v=7.1"></script>
+  <link rel="stylesheet" href="./dashboard-v2.css?v=relay">
+  <script type="module" src="./dashboard-v2.js?v=relay"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to telemetry</a>
@@ -89,17 +89,33 @@
             <button type="button" class="button" id="simulation-restart">Restart</button>
           </div>
           <div class="controls serial-controls" id="live-controls" hidden>
-            <label for="baud">Baud rate</label>
-            <select id="baud">
-              <option value="9600" selected>9,600</option>
-              <option value="19200">19,200</option>
-              <option value="38400">38,400</option>
-              <option value="57600">57,600</option>
-              <option value="115200">115,200</option>
+            <label for="live-source">Live input</label>
+            <select id="live-source">
+              <option value="usb">USB serial</option>
+              <option value="bridge">Local Windows relay</option>
             </select>
-            <button type="button" class="button button-accent" id="connect">Connect USB serial</button>
+            <div class="controls" id="usb-source-controls">
+              <label for="baud">Baud rate</label>
+              <select id="baud">
+                <option value="9600" selected>9,600</option>
+                <option value="19200">19,200</option>
+                <option value="38400">38,400</option>
+                <option value="57600">57,600</option>
+                <option value="115200">115,200</option>
+              </select>
+              <button type="button" class="button button-accent" id="connect">Connect USB serial</button>
+            </div>
+            <div class="controls" id="bridge-source-controls" hidden>
+              <label for="bridge-port">Relay port</label>
+              <input type="number" inputmode="numeric" min="1" max="65535" step="1" value="8787" id="bridge-port">
+              <button type="button" class="button button-accent" id="connect-bridge">Connect via relay</button>
+            </div>
             <button type="button" class="button" id="disconnect" disabled>Disconnect</button>
             <p class="hint" id="serial-support"></p>
+            <div class="bridge-support" id="bridge-support" hidden>
+              <p class="hint" id="bridge-status" role="status">Relay receiver status will appear here.</p>
+              <p class="hint">Start the Windows relay first. For a direct connection, <a id="bridge-local-link" href="http://127.0.0.1:8787/dashboard-v2.html">open its local dashboard</a>.</p>
+            </div>
           </div>
           <p class="alert serial-error" id="serial-error" role="alert" hidden></p>
         </div>
@@ -304,8 +320,8 @@
               <div><dt>Test transmit power</dt><dd>2 dBm</dd></div>
             </dl>
             <details class="console">
-              <summary>Raw serial monitor</summary>
-              <pre id="raw-serial" tabindex="0" aria-label="Raw serial output"></pre>
+              <summary>Raw telemetry monitor</summary>
+              <pre id="raw-serial" tabindex="0" aria-label="Raw telemetry output"></pre>
               <button type="button" class="button button-quiet" id="serial-clear">Clear monitor</button>
             </details>
           </article>

@@ -12,6 +12,8 @@ The dashboard is a standalone GitHub Pages entry point. It links to the original
 4. Power the CanSat and watch the packet count. Open **LoRa radio → Raw serial monitor** to inspect incoming lines and parser errors. The proposed firmware transmits every ten seconds.
 5. If you need a capture from another browser, save the receiver's serial output to a text file with one packet per line and import it from **Recording & replay**. Stop browser recording and export before refreshing or leaving the page.
 
+For a shared receiver, start the EDITH Windows relay on the computer attached to the USB receiver. In **Live mode**, select **Local Windows relay** and **Connect via relay**. The relay provides a local dashboard address for direct same-origin access and can forward the receiver bytes to a second client. Set the baud rate in the relay before connecting. Hosted-to-local access depends on browser local-network permissions.
+
 The existing hardware and pins are documented in the [firmware guide](dashboard-v2/firmware/README.md). Pending subsystems can publish their verified measurements or statuses using the [ED2 telemetry protocol](dashboard-v2/PROTOCOL.md).
 
 ## Operate the dashboard
